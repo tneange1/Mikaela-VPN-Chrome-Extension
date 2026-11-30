@@ -1,10 +1,8 @@
 // Mikaela VPN — service worker (MV3). Управляет прокси браузера и подставляет логин/пароль прокси-сервера.
-// Основной источник — API веб-сервера бота (актуальные живые прокси, статус обновляется раз в 5 минут).
+// Единственный источник — API веб-сервера бота (актуальные живые прокси, статус обновляется раз в 5 минут).
 // Ключ подставляется при сборке (GitHub Actions secret EXT_API_KEY), в репозитории его нет.
 const API_URL = 'https://extensions.mikaelavpn.xyz/api/v1/proxies?online=1';
 const API_KEY = '__API_KEY__';
-// Запасной источник, если API недоступен: список серверов из репозитория (только данные, не код)
-const SERVERS_URL = 'https://raw.githubusercontent.com/tneange1/Mikaela-VPN-Chrome-Extension/main/servers.json';
 const TTL = 5 * 60e3;
 const BASE_BYPASS = ['<local>', 'localhost', '127.0.0.1', '[::1]', '*.local', '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16'];
 
@@ -28,17 +26,10 @@ async function fromApi() {
   } catch { return null; } finally { clearTimeout(to); }
 }
 
-async function fromStatic() {
-  try { const r = await fetch(SERVERS_URL, { cache: 'no-store' }); if (r.ok) { const j = await r.json(); if (Array.isArray(j.servers)) return j.servers; } } catch {}
-  try { return (await (await fetch(chrome.runtime.getURL('servers.json'))).json()).servers; } catch {}
-  return null;
-}
-
 async function loadServers(force) {
   const { servers, fetchedAt = 0 } = await get(['servers', 'fetchedAt']);
   if (!force && servers && servers.length && Date.now() - fetchedAt < TTL) return servers;
-  let list = (await fromApi() || []).filter(okServer);
-  if (!list.length) list = (await fromStatic() || []).filter(okServer);
+  const list = (await fromApi() || []).filter(okServer);
   if (list.length) await set({ servers: list, fetchedAt: Date.now() });
   return list.length ? list : (servers || []);
 }

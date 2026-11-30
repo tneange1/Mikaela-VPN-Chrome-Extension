@@ -1,10 +1,9 @@
 name: build
 # Собирает ZIP для Chrome Web Store при каждом изменении расширения или списка серверов.
-# Бот пишет servers.json -> сборка запускается сама -> свежий ZIP лежит в Releases.
 on:
   push:
     branches: [main]
-    paths: ['extension/**', 'servers.json', 'store/**', '.github/workflows/build.yml']
+    paths: ['extension/**', 'store/**', '.github/workflows/build.yml']
   workflow_dispatch:
 permissions:
   contents: write
@@ -22,17 +21,8 @@ jobs:
         run: |
           [ -n "$EXT_API_KEY" ] || { echo "::error::Не задан секрет EXT_API_KEY (Settings → Secrets and variables → Actions): ключ API веб-сервера бота"; exit 1; }
           sed -i "s|__API_KEY__|${EXT_API_KEY}|" extension/background.js
-          python3 - <<'PY'
-          import json, sys
-          s = json.load(open('servers.json'))
-          json.load(open('extension/manifest.json'))
-          bad = [x for x in s['servers'] if 'REPLACE' in json.dumps(x)]
-          if not s['servers'] or bad:
-              sys.exit('servers.json пуст или содержит заглушки REPLACE — для магазина нужен хотя бы один рабочий сервер')
-          PY
-          cp servers.json extension/servers.json          # в ZIP всегда попадает актуальный список серверов
+          python3 -c "import json;json.load(open('extension/manifest.json'))"
           echo "VERSION=$(python3 -c "import json;print(json.load(open('extension/manifest.json'))['version'])")" >> "$GITHUB_ENV"
-          echo "COUNT=$(python3 -c "import json;print(len(json.load(open('servers.json'))['servers']))")" >> "$GITHUB_ENV"
           mkdir dist
           (cd extension && zip -qr ../dist/mikaela-vpn-chrome.zip . -x '*.DS_Store')
           (cd store && zip -q ../dist/store-assets.zip *.png)
@@ -48,4 +38,4 @@ jobs:
           gh release delete latest --yes --cleanup-tag || true
           gh release create latest dist/*.zip --latest \
             --title "Mikaela VPN для Chrome v${VERSION}" \
-            --notes "Версия расширения ${VERSION}, серверов в списке: ${COUNT}. Коммит ${GITHUB_SHA::7}. mikaela-vpn-chrome.zip — для Chrome Web Store, store-assets.zip — скриншоты и промо-плитки."
+            --notes "Версия расширения ${VERSION}. Коммит ${GITHUB_SHA::7}. mikaela-vpn-chrome.zip — для Chrome Web Store, store-assets.zip — скриншоты и промо-плитки."
