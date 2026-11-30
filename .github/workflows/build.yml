@@ -17,7 +17,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Проверка и сборка
+        env:
+          EXT_API_KEY: ${{ secrets.EXT_API_KEY }}
         run: |
+          [ -n "$EXT_API_KEY" ] || { echo "::error::Не задан секрет EXT_API_KEY (Settings → Secrets and variables → Actions): ключ API веб-сервера бота"; exit 1; }
+          sed -i "s|__API_KEY__|${EXT_API_KEY}|" extension/background.js
           python3 - <<'PY'
           import json, sys
           s = json.load(open('servers.json'))
